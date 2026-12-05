@@ -1,0 +1,3 @@
+ano,docentes_permanentes,vagas,artigos_elegiveis,artigos_pontuados,cobertura_vagas,amostra,IBAD_ano,IBPD_ano,indice_2_4_1_ano_0_a_1,indice_docente_0_a_100,ano_em_andamento,tipo,modelo_id
+2025,18,18,7,4,0.2222222222222222,11,0.17045454545454544,0.2727272727272727,0.22159090909090906,22.159090909090907,False,diagnostico_anual_nao_oficial,eng3_2025_2028
+2026,18,18,1,1,0.05555555555555555,11,0.09090909090909091,0.09090909090909091,0.09090909090909091,9.090909090909092,True,diagnostico_anual_nao_oficial,eng3_2025_2028

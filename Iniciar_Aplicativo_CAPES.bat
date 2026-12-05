@@ -18,7 +18,7 @@ for %%C in ("python" "py -3" "python3" "python3.12" "python3.11") do (
 if not defined PY_CMD goto :sem_python
 
 echo Python encontrado: %PY_CMD%
-%PY_CMD% -c "import customtkinter, pandas, openpyxl, requests, bs4, pulp, selenium" >nul 2>&1
+%PY_CMD% -c "import customtkinter, pandas, openpyxl, requests, bs4, pulp, selenium, scipy" >nul 2>&1
 if errorlevel 1 goto :instalar
 goto :abrir
 

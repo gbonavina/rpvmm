@@ -25,10 +25,12 @@ RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
 
 from src.otimizacao_capes import (  # noqa: E402
-    PASTA, associar_candidatos, carregar_artigos, carregar_docentes, carregar_percentis,
+    associar_candidatos, carregar_artigos, carregar_docentes, carregar_percentis,
     carregar_titulados, primeiro_existente, similaridades,
 )
 from src.similaridade_teses import chave_nome  # noqa: E402
+
+PASTA = RAIZ / "resultados_2021_2024"  # base histórica (o modelo 2025-2028 usa outra pasta)
 
 PESO_QUALIS = {"A1": 1.0, "A2": 0.875, "A3": 0.75, "A4": 0.625, "B1": 0.5, "B2": 0.375, "B3": 0.25, "B4": 0.125}
 FWCI_TETO = 1.5

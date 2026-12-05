@@ -33,6 +33,7 @@ from app_capes.config import MAIN_BRANCH_DIR, WORKSPACE_ROOT, AppConfig
 from app_capes import ui_kit as ui
 from app_capes.gui_corpo_docente import CorpoDocentePageMixin
 from app_capes.gui_painel import PainelGeralMixin
+from app_capes.gui_modelos import ModelosPageMixin
 from app_capes.optimizer import run_capes_optimization
 
 
@@ -41,7 +42,7 @@ def _origem() -> Path:
     return MAIN_BRANCH_DIR if MAIN_BRANCH_DIR.exists() else WORKSPACE_ROOT
 
 
-class PPGPOCapesApp(PainelGeralMixin, CorpoDocentePageMixin, ctk.CTk):
+class PPGPOCapesApp(ModelosPageMixin, PainelGeralMixin, CorpoDocentePageMixin, ctk.CTk):
     """Aplicativo Desktop Completo de Coleta de Dados e Otimização CAPES (PPG-PO)."""
 
     def __init__(self) -> None:
@@ -50,8 +51,9 @@ class PPGPOCapesApp(PainelGeralMixin, CorpoDocentePageMixin, ctk.CTk):
 
         ctk.set_appearance_mode(self.cfg.theme if self.cfg.theme in ("dark", "light") else "dark")
         ctk.set_default_color_theme("blue")
+        self.configure(fg_color=ui.COR["fundo"])
 
-        self.title("PPG-PO CAPES — Coletor Bibliométrico & Otimizador (Scopus • SciVal • Qualis • Lattes • Sophia)")
+        self.title("PPG-PO · Avaliação CAPES")
         self.geometry("1380x840")
         self.minsize(1120, 700)
         if os.name == "nt":  # abre maximizado no Windows para caber as tabelas
@@ -89,81 +91,98 @@ class PPGPOCapesApp(PainelGeralMixin, CorpoDocentePageMixin, ctk.CTk):
         self.grid_rowconfigure(0, weight=1)
 
         # --- Sidebar Esquerda ---
-        self.sidebar = ctk.CTkFrame(self, width=250, corner_radius=0, fg_color=("#e5e7eb", "#14171d"))
+        self.sidebar = ctk.CTkFrame(self, width=232, corner_radius=0, fg_color=ui.COR["lateral"])
         self.sidebar.grid(row=0, column=0, sticky="nsew")
-        self.sidebar.grid_rowconfigure(8, weight=1)
+        self.sidebar.grid_rowconfigure(9, weight=1)
 
         title_lbl = ctk.CTkLabel(
             self.sidebar,
-            text="PPG-PO CAPES",
-            font=ctk.CTkFont(family="Segoe UI", size=21, weight="bold"),
+            text="PPG-PO",
+            font=ctk.CTkFont(family=ui.FONTE, size=20, weight="bold"),
+            text_color=ui.COR["texto"],
         )
-        title_lbl.grid(row=0, column=0, padx=20, pady=(22, 2), sticky="w")
+        title_lbl.grid(row=0, column=0, padx=22, pady=(24, 0), sticky="w")
 
         sub_lbl = ctk.CTkLabel(
             self.sidebar,
-            text="Coleta Scopus • FWCI • Qualis\nDefesas & Correlação Tese×Artigo",
-            font=ctk.CTkFont(size=12),
-            text_color=("gray35", "gray70"),
-            justify="left",
+            text="Avaliação CAPES",
+            font=ctk.CTkFont(family=ui.FONTE, size=12),
+            text_color=ui.COR["suave"],
         )
-        sub_lbl.grid(row=1, column=0, padx=20, pady=(0, 18), sticky="w")
+        sub_lbl.grid(row=1, column=0, padx=22, pady=(0, 22), sticky="w")
+        ui.dica(sub_lbl, "Coleta Scopus, FWCI e Qualis, defesas e correlação tese × artigo.")
 
         self.nav_buttons: dict[str, ctk.CTkButton] = {}
+        # Menu em três grupos, na ordem de uso: ver a nota, coletar dados, configurar.
         nav_items = [
-            ("painel", "🧭  Painel Geral"),
-            ("explorer", "📊  Dados & Exportação"),
-            ("pipeline", "🚀  Coleta Automática"),
-            ("quick_doi", "🔎  Consulta Rápida DOI"),
-            ("optimizer", "🏆  Otimizador CAPES"),
-            ("docentes", "👥  Corpo Docente"),
-            ("settings", "⚙️  API Key & Arquivos"),
+            (None, "Resultados"),
+            ("modelos", "Nota CAPES estimada"),
+            ("painel", "Painel geral"),
+            (None, "Dados"),
+            ("pipeline", "Coleta automática"),
+            ("quick_doi", "Consulta rápida DOI"),
+            ("docentes", "Corpo docente"),
+            ("explorer", "Dados e exportação"),
+            (None, "Configuração"),
+            ("settings", "API key e arquivos"),
         ]
-        for idx, (key, label) in enumerate(nav_items, start=2):
+        nav_frame = ctk.CTkFrame(self.sidebar, fg_color="transparent")
+        nav_frame.grid(row=2, column=0, sticky="new")
+        nav_frame.grid_columnconfigure(0, weight=1)
+        for idx, (key, label) in enumerate(nav_items):
+            if key is None:
+                ctk.CTkLabel(nav_frame, text=label.upper(), font=ctk.CTkFont(family=ui.FONTE, size=10, weight="bold"),
+                             text_color=ui.COR["suave"], anchor="w").grid(
+                                 row=idx, column=0, padx=22, pady=(16 if idx else 0, 4), sticky="w")
+                continue
             btn = ctk.CTkButton(
-                self.sidebar,
+                nav_frame,
                 text=label,
                 anchor="w",
-                height=42,
-                corner_radius=8,
-                font=ctk.CTkFont(size=13, weight="bold"),
+                height=34,
+                corner_radius=6,
+                font=ctk.CTkFont(family=ui.FONTE, size=13),
                 fg_color="transparent",
-                text_color=("gray15", "gray90"),
-                hover_color=("gray75", "#262c36"),
+                text_color=ui.COR["texto"],
+                hover_color=ui.COR["superficie2"],
                 command=lambda k=key: self._select_page(k),
             )
-            btn.grid(row=idx, column=0, padx=14, pady=4, sticky="ew")
+            btn.grid(row=idx, column=0, padx=12, pady=1, sticky="ew")
             self.nav_buttons[key] = btn
 
-        # Badge de Status da API Key na Sidebar
-        self.status_card = ctk.CTkFrame(self.sidebar, corner_radius=10, fg_color=("#d1d5db", "#1f242d"))
-        self.status_card.grid(row=9, column=0, padx=14, pady=10, sticky="ew")
+        # Status discreto no rodapé do menu: API key e período ativo
+        self.status_card = ctk.CTkFrame(self.sidebar, fg_color="transparent")
+        self.status_card.grid(row=10, column=0, padx=22, pady=(10, 4), sticky="ew")
 
         self.api_badge_lbl = ctk.CTkLabel(
             self.status_card,
             text="",
-            font=ctk.CTkFont(size=12, weight="bold"),
+            font=ctk.CTkFont(family=ui.FONTE, size=12),
             justify="left",
         )
-        self.api_badge_lbl.pack(padx=12, pady=(10, 4), anchor="w")
+        self.api_badge_lbl.pack(anchor="w")
 
         self.period_badge_lbl = ctk.CTkLabel(
             self.status_card,
             text="",
-            font=ctk.CTkFont(size=11),
-            text_color=("gray30", "gray70"),
+            font=ctk.CTkFont(family=ui.FONTE, size=11),
+            text_color=ui.COR["suave"],
             justify="left",
         )
-        self.period_badge_lbl.pack(padx=12, pady=(0, 10), anchor="w")
+        self.period_badge_lbl.pack(anchor="w")
 
         open_out_btn = ctk.CTkButton(
             self.sidebar,
-            text="📂 Abrir Pasta de Saída",
-            height=34,
-            fg_color=("#3b82f6", "#2563eb"),
+            text="Abrir pasta de saída",
+            height=30,
+            anchor="w",
+            font=ctk.CTkFont(family=ui.FONTE, size=12),
+            fg_color="transparent",
+            text_color=ui.COR["destaque"],
+            hover_color=ui.COR["superficie2"],
             command=self._open_output_folder,
         )
-        open_out_btn.grid(row=10, column=0, padx=14, pady=(2, 16), sticky="ew")
+        open_out_btn.grid(row=11, column=0, padx=12, pady=(0, 16), sticky="ew")
 
         # --- Container Principal ---
         self.container = ctk.CTkFrame(self, corner_radius=0, fg_color="transparent")
@@ -175,13 +194,13 @@ class PPGPOCapesApp(PainelGeralMixin, CorpoDocentePageMixin, ctk.CTk):
         self._build_explorer_page()
         self._build_pipeline_page()
         self._build_quick_doi_page()
-        self._build_optimizer_page()
+        self._build_modelos_page()
         self._build_docentes_page()
         self._build_painel_page()
         self._build_settings_page()
 
         self._update_sidebar_badges()
-        self._select_page("painel")
+        self._select_page("modelos")
 
     def _select_page(self, page_key: str) -> None:
         for k, frame in self.pages.items():
@@ -191,18 +210,19 @@ class PPGPOCapesApp(PainelGeralMixin, CorpoDocentePageMixin, ctk.CTk):
                 frame.grid_forget()
         for k, btn in self.nav_buttons.items():
             btn.configure(
-                fg_color=("#2563eb", "#2563eb") if k == page_key else "transparent",
-                text_color="#ffffff" if k == page_key else ("gray15", "gray90"),
+                fg_color=ui.COR["superficie2"] if k == page_key else "transparent",
+                text_color=ui.COR["destaque"] if k == page_key else ui.COR["texto"],
+                font=ctk.CTkFont(family=ui.FONTE, size=13, weight="bold" if k == page_key else "normal"),
             )
 
     def _update_sidebar_badges(self) -> None:
         has_key = bool(self.cfg.scopus_api_key.strip())
         self.api_badge_lbl.configure(
-            text="🟢 API Key Configurada" if has_key else "🟡 Sem API Key (Configure em ⚙️)",
-            text_color=("#15803d", "#4ade80") if has_key else ("#b45309", "#facc15"),
+            text="●  API configurada" if has_key else "●  Sem API key",
+            text_color=ui.COR["sucesso"] if has_key else ui.COR["alerta"],
         )
         self.period_badge_lbl.configure(
-            text=f"Período ativo: {self.cfg.ano_inicio}–{self.cfg.ano_fim}\nVeículo: {self.cfg.veiculo_estrato.capitalize()}"
+            text=f"{self.cfg.ano_inicio}–{self.cfg.ano_fim} · {self.cfg.veiculo_estrato.capitalize()}"
         )
 
     # ==========================================================================
@@ -220,11 +240,25 @@ class PPGPOCapesApp(PainelGeralMixin, CorpoDocentePageMixin, ctk.CTk):
         hdr.grid(row=0, column=0, sticky="ew", pady=(0, 10))
         hdr.grid_columnconfigure(0, weight=1)
 
+        titulo_box = ctk.CTkFrame(hdr, fg_color="transparent")
+        titulo_box.grid(row=0, column=0, sticky="w")
         ctk.CTkLabel(
-            hdr,
-            text="Painel de Dados Coletados & Exportação",
+            titulo_box,
+            text="Dados e exportação",
             font=ctk.CTkFont(size=22, weight="bold"),
-        ).grid(row=0, column=0, sticky="w")
+        ).pack(side="left")
+        info = ctk.CTkLabel(titulo_box, text="ⓘ", font=ctk.CTkFont(size=16),
+                            text_color=ui.COR["suave"], cursor="question_arrow")
+        info.pack(side="left", padx=(8, 0))
+        ui.dica(info,
+                "Tabelas brutas da coleta automática, para conferir e exportar.\n\n"
+                "• Artigos docentes: Scopus, FWCI, Qualis e percentil de cada artigo.\n"
+                "• Coautoria discente: artigos com aluno ou egresso do PPG e defesas.\n"
+                "• Teses × artigos: similaridade entre o texto da tese e o artigo.\n"
+                "• Teses e dissertações: catálogo do Sophia (biblioteca do ITA).\n"
+                "• Periódicos: percentis CiteScore.\n\n"
+                "Os cartões no topo resumem a base. \"Exportar aba\" salva a tabela visível em CSV; "
+                "\"Exportar tudo\" junta todas num Excel.")
 
         btn_box = ctk.CTkFrame(hdr, fg_color="transparent")
         btn_box.grid(row=0, column=1, sticky="e")
@@ -270,7 +304,7 @@ class PPGPOCapesApp(PainelGeralMixin, CorpoDocentePageMixin, ctk.CTk):
             ("fwci", "Média FWCI"),
             ("discentes", "Vínculos Discentes"),
             ("correlacao", "Pares Tese × Artigo"),
-            ("nota_opt", "Quesito 2 (Ótimo)"),
+            ("nota_opt", "Item 2.1 estimado"),
         ]
         for idx, (k_id, k_title) in enumerate(kpi_defs):
             card = ctk.CTkFrame(kpi_frame, corner_radius=10, fg_color=("#f3f4f6", "#1e222a"))
@@ -295,8 +329,6 @@ class PPGPOCapesApp(PainelGeralMixin, CorpoDocentePageMixin, ctk.CTk):
             "Correlação Tese/Defesa × Artigo (NLP)": "correlacao",
             "Teses & Dissertações (Sophia/ITA)": "teses",
             "Periódicos & Percentis CiteScore": "periodicos",
-            "Alocação Ótima CAPES (2.4.1)": "opt_241",
-            "Indicações Teses/Dissertações (2.1.3)": "opt_213",
         }
         self.dataset_menu = ctk.CTkOptionMenu(
             toolbar,
@@ -347,236 +379,146 @@ class PPGPOCapesApp(PainelGeralMixin, CorpoDocentePageMixin, ctk.CTk):
     # ==========================================================================
 
     def _build_pipeline_page(self) -> None:
+        f = lambda t, b=False: ctk.CTkFont(family=ui.FONTE, size=t, weight="bold" if b else "normal")  # noqa: E731
         page = ctk.CTkFrame(self.container, fg_color="transparent")
         page.grid_columnconfigure(0, weight=1)
-        page.grid_rowconfigure(3, weight=1)
+        page.grid_rowconfigure(4, weight=1)
         self.pages["pipeline"] = page
 
-        # Topo: Período + Execução Completa
-        top_bar = ctk.CTkFrame(page, corner_radius=12, fg_color=("#f3f4f6", "#1e222a"))
-        top_bar.grid(row=0, column=0, sticky="ew", pady=(0, 12))
-        top_bar.grid_columnconfigure(5, weight=1)
+        # Cabeçalho: título, período e ações principais numa linha
+        topo = ctk.CTkFrame(page, fg_color="transparent")
+        topo.grid(row=0, column=0, sticky="ew", pady=(0, 14))
+        ui.dica(ctk.CTkLabel(topo, text="Coleta automática", font=f(24, True), text_color=ui.COR["texto"]),
+                "Roda as etapas de coleta em ordem (Lattes, Scopus/SciVal/Qualis, coautoria discente e "
+                "correlação tese × artigo) ou uma etapa por vez.").pack(side="left")
+        self.btn_stop = ui.botao(topo, "Parar", self._request_stop, "secundario", width=80, state="disabled")
+        self.btn_stop.pack(side="right")
+        self.btn_run_all = ui.dica(ui.botao(topo, "Executar tudo", self._start_full_pipeline, "primario", width=140),
+                                   "Executa as etapas 1 a 4 em sequência para o período escolhido.")
+        self.btn_run_all.pack(side="right", padx=8)
 
-        ctk.CTkLabel(
-            top_bar, text="Período da Coleta:", font=ctk.CTkFont(size=13, weight="bold")
-        ).grid(row=0, column=0, padx=(16, 6), pady=14)
-
-        self.pipe_ini_entry = ctk.CTkEntry(top_bar, width=70, justify="center")
+        barra = ctk.CTkFrame(page, corner_radius=10, fg_color=ui.COR["superficie"])
+        barra.grid(row=1, column=0, sticky="ew", pady=(0, 12))
+        ctk.CTkLabel(barra, text="Período", font=f(12), text_color=ui.COR["suave"]).pack(side="left", padx=(16, 8), pady=10)
+        self.pipe_ini_entry = ctk.CTkEntry(barra, width=64, height=30, justify="center", font=f(12))
         self.pipe_ini_entry.insert(0, str(self.cfg.ano_inicio))
-        self.pipe_ini_entry.grid(row=0, column=1, padx=4, pady=14)
-
-        ctk.CTkLabel(top_bar, text="até").grid(row=0, column=2, padx=4, pady=14)
-
-        self.pipe_fim_entry = ctk.CTkEntry(top_bar, width=70, justify="center")
+        self.pipe_ini_entry.pack(side="left")
+        ctk.CTkLabel(barra, text="até", font=f(12), text_color=ui.COR["suave"]).pack(side="left", padx=6)
+        self.pipe_fim_entry = ctk.CTkEntry(barra, width=64, height=30, justify="center", font=f(12))
         self.pipe_fim_entry.insert(0, str(self.cfg.ano_fim))
-        self.pipe_fim_entry.grid(row=0, column=3, padx=4, pady=14)
-
-        presets = ctk.CTkFrame(top_bar, fg_color="transparent")
-        presets.grid(row=0, column=4, padx=10, pady=14)
-        ctk.CTkButton(
-            presets, text="2021–2024", width=86, height=30, fg_color="#374151",
-            command=lambda: self._set_period_preset(2021, 2024),
-        ).pack(side="left", padx=3)
-        ctk.CTkButton(
-            presets, text="2025–2028", width=86, height=30, fg_color="#374151",
-            command=lambda: self._set_period_preset(2025, 2028),
-        ).pack(side="left", padx=3)
-
+        self.pipe_fim_entry.pack(side="left")
+        for ini, fim in ((2021, 2024), (2025, 2028)):
+            ui.botao(barra, f"{ini}–{fim}", lambda a=ini, b=fim: self._set_period_preset(a, b), "fantasma",
+                     width=86, height=28, font=f(12)).pack(side="left", padx=(8 if ini == 2021 else 0, 0))
         self.chk_profiles_var = tk.BooleanVar(value=self.cfg.incluir_perfis_scopus)
-        ctk.CTkCheckBox(
-            top_bar,
-            text="Incluir busca ampliada por Perfis Scopus (eventos/egressos)",
-            variable=self.chk_profiles_var,
-            font=ctk.CTkFont(size=12),
-        ).grid(row=0, column=5, padx=10, pady=14, sticky="w")
+        ui.dica(ctk.CTkCheckBox(barra, text="Incluir perfis Scopus", variable=self.chk_profiles_var, font=f(12),
+                                checkbox_width=18, checkbox_height=18),
+                "Busca ampliada pelos perfis Scopus dos docentes, que encontra também eventos e artigos com "
+                "egressos que não estão no Lattes. Mais lenta.").pack(side="left", padx=(20, 0))
 
-        run_box = ctk.CTkFrame(top_bar, fg_color="transparent")
-        run_box.grid(row=0, column=6, padx=14, pady=14, sticky="e")
-
-        self.btn_run_all = ctk.CTkButton(
-            run_box,
-            text="▶️ EXECUTAR PIPELINE COMPLETO",
-            height=40,
-            width=255,
-            fg_color="#16a34a",
-            hover_color="#15803d",
-            font=ctk.CTkFont(size=13, weight="bold"),
-            command=self._start_full_pipeline,
-        )
-        self.btn_run_all.pack(side="left", padx=5)
-
-        self.btn_stop = ctk.CTkButton(
-            run_box,
-            text="⏹ Parar",
-            height=40,
-            width=90,
-            fg_color="#dc2626",
-            hover_color="#b91c1c",
-            state="disabled",
-            command=self._request_stop,
-        )
-        self.btn_stop.pack(side="left", padx=4)
-
-        # Grade de Etapas Individuais
+        # Etapas individuais: título curto; a explicação fica na dica (ⓘ)
         steps_grid = ctk.CTkFrame(page, fg_color="transparent")
-        steps_grid.grid(row=1, column=0, sticky="ew", pady=(0, 12))
-        for c in range(5):
-            steps_grid.grid_columnconfigure(c, weight=1)
-
+        steps_grid.grid(row=2, column=0, sticky="ew", pady=(0, 12))
+        for c in range(4):
+            steps_grid.grid_columnconfigure(c, weight=1, uniform="etapa")
         stages = [
-            (
-                "1. Currículos Lattes",
-                "Extrai artigos e orientações (excluindo pós-docs) dos HTMLs do Lattes.",
-                "Extrair dos HTMLs",
-                self._start_stage_lattes_parse,
-                "Baixar Novos (Web)",
-                self._start_stage_lattes_web,
-            ),
-            (
-                "2. Scopus + FWCI + Qualis",
-                "Coleta citações, resumo, FWCI SciVal (F1..F8), Percentil (P1..P8) e Qualis.",
-                "Coletar Métricas",
-                self._start_stage_enrich,
-                None,
-                None,
-            ),
-            (
-                "3. Discentes & Defesas",
-                "Cruza coautores com cadastro de alunos/egressos, 1º autor e ano de defesa.",
-                "Mapear Coautorias",
-                self._start_stage_students,
-                None,
-                None,
-            ),
-            (
-                "4. Teses & Correlação",
-                "Cruza teses Sophia/ITA com artigos via IA (MiniLM) gerando correlação.",
-                "Calcular Correlação",
-                self._start_stage_correlation,
-                "Raspar Sophia/ITA",
-                self._start_stage_sophia_web,
-            ),
-            (
-                "5. Otimização CAPES",
-                "Resolve o modelo MILP para maximizar os itens 2.4.1, 2.1.3 e Índice D.",
-                "Otimizar Nota",
-                self._start_stage_optimize,
-                None,
-                None,
-            ),
+            ("1 · Lattes", "Extrai artigos e orientações (sem pós-docs) dos currículos Lattes salvos em HTML. "
+             "'Baixar do site' busca versões novas na web.",
+             "Extrair", self._start_stage_lattes_parse, "Baixar do site", self._start_stage_lattes_web),
+            ("2 · Scopus e Qualis", "Coleta citações, resumo, FWCI do SciVal (F1–F8), percentil do periódico "
+             "(P1–P8) e Qualis. O FWCI exige a VPN do ITA ou da UNIFESP.",
+             "Coletar", self._start_stage_enrich, None, None),
+            ("3 · Coautoria discente", "Cruza os coautores com o cadastro de alunos e egressos: 1º autor e "
+             "ano de defesa.", "Mapear", self._start_stage_students, None, None),
+            ("4 · Teses × artigos", "Cruza as teses do Sophia/ITA com os artigos por similaridade de texto "
+             "(MiniLM). 'Baixar do Sophia' atualiza a lista de teses.",
+             "Calcular", self._start_stage_correlation, "Baixar do Sophia", self._start_stage_sophia_web),
         ]
-
         for col_i, (st_title, st_desc, b1_txt, b1_cmd, b2_txt, b2_cmd) in enumerate(stages):
-            card = ctk.CTkFrame(steps_grid, corner_radius=10, fg_color=("#f3f4f6", "#1e222a"))
-            card.grid(row=0, column=col_i, padx=4, sticky="nsew")
-            ctk.CTkLabel(
-                card, text=st_title, font=ctk.CTkFont(size=13, weight="bold")
-            ).pack(padx=12, pady=(10, 4), anchor="w")
-            ctk.CTkLabel(
-                card,
-                text=st_desc,
-                font=ctk.CTkFont(size=11),
-                text_color=("gray35", "gray70"),
-                wraplength=215,
-                justify="left",
-            ).pack(padx=12, pady=(0, 10), anchor="w")
-            ctk.CTkButton(
-                card, text=b1_txt, height=32, command=b1_cmd
-            ).pack(padx=12, pady=(0, 6), fill="x")
+            card = ctk.CTkFrame(steps_grid, corner_radius=10, fg_color=ui.COR["superficie"])
+            card.grid(row=0, column=col_i, padx=(0 if col_i == 0 else 8, 0), sticky="nsew")
+            ui.dica(ctk.CTkLabel(card, text=st_title + "  ⓘ", font=f(13, True), text_color=ui.COR["texto"]),
+                    st_desc).pack(padx=14, pady=(12, 10), anchor="w")
+            linha = ctk.CTkFrame(card, fg_color="transparent")
+            linha.pack(fill="x", padx=14, pady=(0, 12))
+            ui.botao(linha, b1_txt, b1_cmd, "secundario", height=30, width=80).pack(side="left")
             if b2_txt and b2_cmd:
-                ctk.CTkButton(
-                    card, text=b2_txt, height=28, fg_color="#374151", hover_color="#4b5563", command=b2_cmd
-                ).pack(padx=12, pady=(0, 10), fill="x")
-            else:
-                ctk.CTkLabel(card, text="", height=28).pack(pady=(0, 10))
+                ui.botao(linha, b2_txt, b2_cmd, "fantasma", height=30, width=100, font=f(12)).pack(side="left", padx=4)
 
-        # Barra de Progresso
-        prog_frame = ctk.CTkFrame(page, corner_radius=10, fg_color=("#f3f4f6", "#1e222a"))
-        prog_frame.grid(row=2, column=0, sticky="ew", pady=(0, 10))
-        prog_frame.grid_columnconfigure(0, weight=1)
-
-        self.prog_status_lbl = ctk.CTkLabel(
-            prog_frame,
-            text="Pronto para iniciar coleta.",
-            font=ctk.CTkFont(size=12, weight="bold"),
-        )
-        self.prog_status_lbl.grid(row=0, column=0, padx=14, pady=(10, 4), sticky="w")
-
-        self.progress_bar = ctk.CTkProgressBar(prog_frame, height=12)
+        # Progresso numa faixa só
+        prog_frame = ctk.CTkFrame(page, corner_radius=10, fg_color=ui.COR["superficie"])
+        prog_frame.grid(row=3, column=0, sticky="ew", pady=(0, 12))
+        prog_frame.grid_columnconfigure(1, weight=1)
+        self.prog_status_lbl = ctk.CTkLabel(prog_frame, text="Pronto para iniciar.", font=f(12),
+                                            text_color=ui.COR["texto"], anchor="w", width=360)
+        self.prog_status_lbl.grid(row=0, column=0, padx=16, pady=10, sticky="w")
+        self.progress_bar = ctk.CTkProgressBar(prog_frame, height=6, progress_color=ui.COR["destaque"],
+                                               fg_color=ui.COR["superficie2"])
         self.progress_bar.set(0)
-        self.progress_bar.grid(row=1, column=0, padx=14, pady=(0, 12), sticky="ew")
+        self.progress_bar.grid(row=0, column=1, padx=(0, 16), sticky="ew")
 
-        # Console de Logs em Tempo Real
-        log_frame = ctk.CTkFrame(page, corner_radius=10, fg_color=("#f3f4f6", "#1e222a"))
-        log_frame.grid(row=3, column=0, sticky="nsew")
+        # Console recolhível
+        log_frame = ctk.CTkFrame(page, corner_radius=10, fg_color=ui.COR["superficie"])
+        log_frame.grid(row=4, column=0, sticky="nsew")
         log_frame.grid_columnconfigure(0, weight=1)
         log_frame.grid_rowconfigure(1, weight=1)
-
-        ctk.CTkLabel(
-            log_frame, text="Console de Execução em Tempo Real", font=ctk.CTkFont(size=13, weight="bold")
-        ).grid(row=0, column=0, padx=14, pady=(10, 4), sticky="w")
-
-        self.log_box = ctk.CTkTextbox(
-            log_frame, font=ctk.CTkFont(family="Consolas", size=12), wrap="word"
-        )
+        cab = ctk.CTkFrame(log_frame, fg_color="transparent")
+        cab.grid(row=0, column=0, sticky="ew", padx=6, pady=4)
+        self.log_box = ctk.CTkTextbox(log_frame, font=ctk.CTkFont(family="Consolas", size=12), wrap="word",
+                                      fg_color=ui.COR["fundo"])
         self.log_box.grid(row=1, column=0, padx=12, pady=(0, 12), sticky="nsew")
+
+        def alternar_console() -> None:
+            if self.log_box.winfo_ismapped():
+                self.log_box.grid_remove()
+                page.grid_rowconfigure(4, weight=0)
+                btn_console.configure(text="Console ▸")
+            else:
+                self.log_box.grid()
+                page.grid_rowconfigure(4, weight=1)
+                btn_console.configure(text="Console ▾")
+
+        btn_console = ui.botao(cab, "Console ▾", alternar_console, "fantasma", width=100, height=28, font=f(13, True))
+        btn_console.pack(side="left")
+        ui.botao(cab, "Limpar", lambda: self.log_box.delete("1.0", "end"), "fantasma", width=70, height=28,
+                 font=f(12)).pack(side="right")
 
     # ==========================================================================
     # Página 3: Consulta Rápida Avulsa por DOI
     # ==========================================================================
 
     def _build_quick_doi_page(self) -> None:
+        f = lambda t, b=False: ctk.CTkFont(family=ui.FONTE, size=t, weight="bold" if b else "normal")  # noqa: E731
         page = ctk.CTkFrame(self.container, fg_color="transparent")
         page.grid_columnconfigure(0, weight=1)
         page.grid_rowconfigure(2, weight=1)
         self.pages["quick_doi"] = page
 
-        ctk.CTkLabel(
-            page,
-            text="Consulta Rápida Avulsa por DOI (Scopus + FWCI + Percentil + Qualis)",
-            font=ctk.CTkFont(size=21, weight="bold"),
-        ).grid(row=0, column=0, sticky="w", pady=(0, 10))
+        topo = ctk.CTkFrame(page, fg_color="transparent")
+        topo.grid(row=0, column=0, sticky="ew", pady=(0, 14))
+        ctk.CTkLabel(topo, text="Consulta rápida DOI", font=f(24, True), text_color=ui.COR["texto"]).pack(anchor="w")
+        ui.dica(ctk.CTkLabel(topo, text="Métricas de artigos avulsos, sem rodar a coleta inteira.  ⓘ", font=f(13),
+                             text_color=ui.COR["suave"]),
+                "Para cada DOI busca no Scopus/SciVal o FWCI, o percentil do periódico (P1–P8) e o Qualis.\n"
+                "Usos: conferir um artigo novo antes de indicá-lo, ou completar o FWCI que faltou na coleta "
+                "(exporte o resultado e rode src/importar_fwci.py).\nExige API key; o FWCI exige a VPN do ITA "
+                "ou da UNIFESP.").pack(anchor="w")
 
-        inp_card = ctk.CTkFrame(page, corner_radius=10, fg_color=("#f3f4f6", "#1e222a"))
+        inp_card = ctk.CTkFrame(page, corner_radius=10, fg_color=ui.COR["superficie"])
         inp_card.grid(row=1, column=0, sticky="ew", pady=(0, 12))
         inp_card.grid_columnconfigure(0, weight=1)
-
-        ctk.CTkLabel(
-            inp_card,
-            text="Cole abaixo um ou mais DOIs (um por linha, vírgula ou espaço) e clique em Consultar:",
-            font=ctk.CTkFont(size=12),
-        ).grid(row=0, column=0, columnspan=2, padx=14, pady=(10, 4), sticky="w")
-
-        self.doi_input_box = ctk.CTkTextbox(inp_card, height=95, font=ctk.CTkFont(family="Consolas", size=12))
-        self.doi_input_box.grid(row=1, column=0, padx=14, pady=(0, 12), sticky="ew")
-        self.doi_input_box.insert(
-            "1.0",
-            "10.1016/j.ejor.2024.03.030\n10.1016/j.cor.2025.107006\n10.1109/access.2025.3559772",
-        )
-
+        ctk.CTkLabel(inp_card, text="DOIs (um por linha, vírgula ou espaço)", font=f(12),
+                     text_color=ui.COR["suave"]).grid(row=0, column=0, padx=16, pady=(12, 4), sticky="w")
+        self.doi_input_box = ctk.CTkTextbox(inp_card, height=90, font=ctk.CTkFont(family="Consolas", size=12),
+                                            fg_color=ui.COR["fundo"])
+        self.doi_input_box.grid(row=1, column=0, padx=(16, 8), pady=(0, 14), sticky="ew")
         act_col = ctk.CTkFrame(inp_card, fg_color="transparent")
-        act_col.grid(row=1, column=1, padx=(0, 14), pady=(0, 12), sticky="ns")
+        act_col.grid(row=1, column=1, padx=(0, 16), pady=(0, 14), sticky="n")
+        ui.botao(act_col, "Consultar", self._run_quick_doi_lookup, "primario", width=130).pack(pady=(0, 8))
+        ui.dica(ui.botao(act_col, "Exportar", self._export_quick_doi_excel, "secundario", width=130),
+                "Salva o resultado em .xlsx ou .csv (formato aceito por src/importar_fwci.py).").pack()
 
-        ctk.CTkButton(
-            act_col,
-            text="🔍 Consultar DOIs Agora",
-            width=200,
-            height=38,
-            fg_color="#2563eb",
-            font=ctk.CTkFont(size=13, weight="bold"),
-            command=self._run_quick_doi_lookup,
-        ).pack(pady=(0, 8))
-
-        ctk.CTkButton(
-            act_col,
-            text="📥 Exportar Resultado (.xlsx)",
-            width=200,
-            height=34,
-            fg_color="#16a34a",
-            command=self._export_quick_doi_excel,
-        ).pack()
-
-        res_card = ctk.CTkFrame(page, corner_radius=10, fg_color="#1e222a")
+        res_card = ctk.CTkFrame(page, corner_radius=10, fg_color=ui.COR["superficie"])
         res_card.grid(row=2, column=0, sticky="nsew")
         res_card.grid_columnconfigure(0, weight=1)
         res_card.grid_rowconfigure(0, weight=1)
@@ -602,7 +544,7 @@ class PPGPOCapesApp(PainelGeralMixin, CorpoDocentePageMixin, ctk.CTk):
 
         ctk.CTkLabel(
             page,
-            text="Modelo de Otimização Matemática da Nota CAPES (Quesito 2 — Engenharias III)",
+            text="Otimizador anterior (exploratório; use Modelos CAPES para as regras oficiais)",
             font=ctk.CTkFont(size=21, weight="bold"),
         ).grid(row=0, column=0, sticky="w", pady=(0, 10))
 
@@ -959,18 +901,23 @@ class PPGPOCapesApp(PainelGeralMixin, CorpoDocentePageMixin, ctk.CTk):
         else:
             self.kpi_labels["correlacao"].configure(text="0")
 
-        # KPI 6: Nota Otimizada
-        if not df_res.empty:
-            col_q = "total_quesito_2" if "total_quesito_2" in df_res.columns else "objetivo"
-            if col_q in df_res.columns:
-                v_q = to_float(df_res.iloc[0][col_q])
-                self.kpi_labels["nota_opt"].configure(text=f"{v_q:.4f}" if v_q is not None else "-")
-            else:
-                self.kpi_labels["nota_opt"].configure(text="-")
-        else:
-            self.kpi_labels["nota_opt"].configure(text="-")
+        # O resumo legado somava apenas parte do quesito 2, portanto não é nota.
+        self.kpi_labels["nota_opt"].configure(text=self._nota_21_salva())
 
         self._apply_table_filter()
+
+    def _nota_21_salva(self) -> str:
+        """Item 2.1 estimado do último cálculo salvo para o período ativo."""
+        try:
+            from app_capes.relatorio_21 import nota_estimada_21
+            from src.catalogo_modelos import ler_resultado
+            ident = "eng3_2025_2028" if self.cfg.ano_inicio >= 2025 else "eng3_2021_2024"
+            resumo = ler_resultado(Path(self.cfg.output_dir) / "modelos_avaliacao" / ident, ident)
+            n211 = float(self.modelo_entradas["n211"].get().replace(",", "."))
+            n212 = float(self.modelo_entradas["n212"].get().replace(",", "."))
+            return f"{nota_estimada_21(resumo, n211, n212)['item_2_1']:.2f}/10".replace(".", ",")
+        except Exception:
+            return "calcular"
 
     def _on_dataset_selected(self, label: str) -> None:
         self.current_dataset_key = self.dataset_options_map.get(label, "docentes")
@@ -1137,6 +1084,12 @@ class PPGPOCapesApp(PainelGeralMixin, CorpoDocentePageMixin, ctk.CTk):
                     self._render_optimization_report(payload)
                     self._load_datasets_into_memory()
                     self._refresh_dashboard_and_table()
+                elif kind == "modelos_done":
+                    self._mostrar_resultado_modelo(*payload)
+                elif kind == "modelos_error":
+                    self.modelo_executar.configure(state="normal")
+                    self.modelo_status.configure(text="Falha no cálculo. Confira cadastro e arquivos de entrada.")
+                    messagebox.showerror("Modelo CAPES", str(payload))
                 elif kind.startswith("cd_"):
                     self._cd_on_event(kind, payload)
                 elif kind.startswith("pg_"):
@@ -1240,12 +1193,8 @@ class PPGPOCapesApp(PainelGeralMixin, CorpoDocentePageMixin, ctk.CTk):
                 al_csv, teses_csv, self.cfg, log=self._log, progress=self._progress
             )
 
-            try:
-                opt_res = run_capes_optimization(art_enriq, al_csv, corr_csv, self.cfg, log=self._log)
-                self.last_opt_result = opt_res
-                self.ui_queue.put(("opt_done", opt_res))
-            except Exception as exc_opt:
-                self._log(f"Aviso na otimização: {exc_opt}")
+            self._log("Coleta concluída. Abra Modelos CAPES, confira o cadastro de permanência "
+                      "e execute a ficha escolhida na guia Item 2.1.")
 
             self._progress(1, 1, "Pipeline Completo Concluído com Sucesso!")
             self._log("TODOS OS DADOS FORAM COLETADOS E ATUALIZADOS NA ABA 'Dados & Exportação'!")
@@ -1382,7 +1331,7 @@ class PPGPOCapesApp(PainelGeralMixin, CorpoDocentePageMixin, ctk.CTk):
 
         lines = [
             f"══════════════════════════════════════════════════════════════════════════════════",
-            f"  RESULTADO DA OTIMIZAÇÃO CAPES (ENGENHARIAS III) — PERÍODO {self.cfg.ano_inicio}–{self.cfg.ano_fim}",
+            f"  CÁLCULO ANTERIOR (PARCIAL) — PERÍODO {self.cfg.ano_inicio}–{self.cfg.ano_fim}",
             f"  Critério de Periódico: {self.cfg.veiculo_estrato.upper()} | Sim. Mínima: {self.cfg.sim_min:.2f} | Teto FWCI: {self.cfg.fwci_max:.1f}",
             f"══════════════════════════════════════════════════════════════════════════════════",
             f"",
@@ -1402,7 +1351,7 @@ class PPGPOCapesApp(PainelGeralMixin, CorpoDocentePageMixin, ctk.CTk):
             f"  ► SUBITEM 2.3.1 (Doutores)     {r_opt['IND_2.3.1']:>16.4f}",
             f"  ► SUBITEM 2.3.2 (Mestres)      {r_opt['IND_2.3.2']:>16.4f}",
             f"  ──────────────────────────────────────────────────────────────────────────────────────────",
-            f"  ★ NOTA QUANTITATIVA QUESITO 2  {r_opt['total_quesito_2']:>16.4f}     {r_bas['total_quesito_2']:>26.4f}   {ganho:>+9.4f}",
+            f"  ★ CONTRIBUIÇÃO PARCIAL (NÃO É NOTA)  {r_opt['total_quesito_2']:>16.4f}     {r_bas['total_quesito_2']:>26.4f}   {ganho:>+9.4f}",
             f"══════════════════════════════════════════════════════════════════════════════════",
             f"",
             f"  As listas completas de artigos selecionados (2.4.1 e 2.1.3) já estão disponíveis",
@@ -1483,9 +1432,6 @@ class PPGPOCapesApp(PainelGeralMixin, CorpoDocentePageMixin, ctk.CTk):
             "correlacao": "Correlacao_Tese_Artigo",
             "teses": "Teses_Sophia_ITA",
             "periodicos": "Periodicos_Percentis",
-            "opt_resumo": "Otimizacao_Resumo",
-            "opt_241": "Otimizacao_2_4_1",
-            "opt_213": "Otimizacao_2_1_3",
         }
         wrote_any = False
         with pd.ExcelWriter(dest, engine="openpyxl") as writer:

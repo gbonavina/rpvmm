@@ -1,5 +1,10 @@
 # Aplicativo Desktop PPG-PO CAPES — Guia Rápido
 
+> **Atualização:** para os resultados pelas regras 2021–2024 ou 2025–2028,
+> use a página **Modelos CAPES (2021/2025)** e a guia **Item 2.1**.
+> A etapa de otimização descrita abaixo é o cálculo anterior e sua soma
+> parcial não é uma nota CAPES. Veja `LEIA-ME-INTEGRACAO.md`.
+
 Este aplicativo desktop unifica **todo o pipeline de coleta de dados, correlação semântica e otimização CAPES (Engenharias III)** do PPG-PO (UNIFESP/ITA), sem necessidade de servidor web, banco de dados externo ou edição de código.
 
 ---

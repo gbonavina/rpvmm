@@ -1,0 +1,7 @@
+docente,doi,artigo,ano,source,fwci,faixa_F,percentil,qualis,faixa_P,na_amostra_60,docentes_coautores
+ana carolina lorena,10.1016/j.cose.2025.104574,Studying the robustness of data imputation methodologies against adversarial attacks,2025,Computers and Security,2.13,F1,99.0,A1,P1,True,1
+ana carolina lorena,10.1016/j.neucom.2025.129478,mdatagen: A python library for the artificial generation of missing data,2025,Neurocomputing,1.08,F1,92.0,A1,P2,True,1
+juliana garcia cespedes,10.3390/math13172832,SLEDgeHammer: A Frequent Pattern-Based Cluster Validation Index for Categorical Data,2025,Mathematics,0.0,F8,92.0,C,P2,True,3
+luiz leduino de salles neto,10.1007/s41660-025-00545-4,A Rolling Horizon Approach for a Production Planning and Inventory Management Problem Under Stochastic Demand,2025,Process Integration and Optimization for Sustainability,0.63,F4,80.0,A3,P4,True,1
+maria cristina vasconcelos nascimento rosset,10.1007/s13042-024-02228-x,The Bi-Objective Prize Collecting Traveling Backpacker Problem for Planning Flight Itineraries,2025,International Journal of Machine Learning and Cybernetics,0.0,F8,74.0,A2,P5,True,1
+maria cristina vasconcelos nascimento rosset,10.1016/j.health.2026.100447,An analytics framework for graph-based anomaly detection in healthcare time series,2026,Healthcare Analytics,3.16,F1,97.0,A4,P1,True,1

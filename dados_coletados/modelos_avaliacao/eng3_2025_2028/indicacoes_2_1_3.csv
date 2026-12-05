@@ -1,0 +1,4 @@
+titulado,nivel,orientador,defesa,doi,artigo,ano,fwci,faixa_F,percentil,faixa_P,similaridade
+Arthur Dantas Mangussi,dissertacao,ana carolina lorena,2025,10.1016/j.cose.2025.104574,Studying the robustness of data imputation methodologies against adversarial attacks,2025,2.13,F1,99.0,P1,0.6268123
+Emerson Yoshiaki Okano,tese,maria cristina vasconcelos nascimento rosset,2025,10.1016/j.health.2026.100447,An analytics framework for graph-based anomaly detection in healthcare time series,2026,3.16,F1,97.0,P1,0.5742808
+Filipe Loyola Lopes,tese,ana carolina lorena,2025,10.1109/access.2025.3559772,A Label Propagation Approach for Missing Data Imputation,2025,0.7,F4,91.0,P2,0.74662256

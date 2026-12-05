@@ -1,0 +1,40 @@
+{
+  "modelo_id": "eng3_2021_2024",
+  "regras": "CAPES Engenharias III 2021-2024",
+  "periodo_dados": [
+    2021,
+    2024
+  ],
+  "status": "parcial",
+  "indicadores": {
+    "2.1.3": 0.70675,
+    "2.2.1": 0.875,
+    "2.2.2": 0.09090909090909091,
+    "2.4.2": 0.5608974358974359
+  },
+  "componentes_2_1_3": {
+    "qualis": 0.8375,
+    "fwci": 0.576,
+    "fwci_teto": 1.5
+  },
+  "contagens": {
+    "titulados": 40,
+    "teses": 18,
+    "dissertacoes": 22,
+    "indicacoes": 9,
+    "vagas_indicacoes": 10,
+    "vagas_docentes": 78,
+    "amostra_docente": 39,
+    "amostra_teses": 10
+  },
+  "contribuicao_quantitativa_parcial": 0.2986114306526807,
+  "peso_coberto": 0.4525,
+  "limitacoes": [
+    "Qualitativos, tecnologias, projetos e h2 fora do cálculo",
+    "Publicação de 2025 exige comprovação de online em 2024 e não entra sem essa informação",
+    "Associação tese-artigo aproximada por similaridade, sujeita a auditoria",
+    "2.4.2 requer coautoria discente/egresso e aderência à área, sujeitas a auditoria",
+    "Qualis ausente em periódico requer distinguir sem estrato de metadado incompleto",
+    "Eventos e produções sem DOI podem estar ausentes"
+  ]
+}

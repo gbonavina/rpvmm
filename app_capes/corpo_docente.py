@@ -179,6 +179,11 @@ def anos_permanente(valor: str, ini: int, fim: int, categoria: str) -> list[int]
         return list(range(ini, ini + int(valor)))[: fim - ini + 1]
     if not anos and anos_assumidos(valor, ini, fim, categoria):
         return list(range(ini, fim + 1))
+    # Janela que atravessa quadriênios (ex.: 2024–2026): quem foi permanente até o fim
+    # do quadriênio anterior segue permanente nos anos seguintes, como em anos_assumidos.
+    todos = {int(a) for a in re.findall(r"\d{4}", str(valor))}
+    if anos and max(todos) < fim and max(todos) % 4 == 0:
+        anos += list(range(max(todos) + 1, fim + 1))
     return anos
 
 
@@ -383,7 +388,8 @@ def lista_241(vagas: dict[str, int], artigos: list[ArtigoDisc]) -> tuple[dict, l
     transversal, o ótimo também maximiza os 60% maiores estratos.
     """
     np_total = sum(vagas.values())
-    cand = [(a, d) for a in artigos if a.f for d in a.docentes if vagas.get(d, 0) > 0]
+    # Sem FWCI o artigo ainda ocupa a vaga e pontua no IBPD (faixa do periódico).
+    cand = [(a, d) for a in artigos if a.f or a.p for d in a.docentes if vagas.get(d, 0) > 0]
     escolha: list[tuple[ArtigoDisc, str]] = []
     if cand:
         prob = pulp.LpProblem("lista_241", pulp.LpMaximize)
@@ -524,19 +530,60 @@ def _ler(*caminhos: Path) -> pd.DataFrame:
     return pd.DataFrame()
 
 
+def _quadrienios(ini: int, fim: int) -> list[tuple[int, int]]:
+    """Quadriênios CAPES (2017–2020, 2021–2024, ...) que se sobrepõem à janela."""
+    return [(a, a + 3) for a in range(2017, fim + 1, 4) if a + 3 >= ini]
+
+
+def _ler_janela(caminhos_por_periodo, ini: int, fim: int) -> pd.DataFrame:
+    """Usa o arquivo da janela exata; se não houver (ex.: 2024–2026), junta os dos quadriênios."""
+    exato = _ler(*caminhos_por_periodo(ini, fim))
+    if not exato.empty:
+        return exato
+    partes = [_ler(*caminhos_por_periodo(a, b)) for a, b in _quadrienios(ini, fim)]
+    partes = [p for p in partes if not p.empty]
+    if not partes:
+        return pd.DataFrame()
+    df = pd.concat(partes, ignore_index=True).fillna("")
+    df.attrs["arquivo"] = " + ".join(p.attrs.get("arquivo", "") for p in partes)
+    return df
+
+
+def _completar_fwci(alunos: pd.DataFrame, bases: list[Path], out: Path) -> pd.DataFrame:
+    """A coleta nova pode vir sem FWCI (exige VPN); reaproveita o FWCI já obtido para o mesmo DOI."""
+    if alunos.empty or "doi" not in alunos.columns:
+        return alunos
+    if "fwci" not in alunos.columns:
+        alunos["fwci"] = ""
+    mapa: dict[str, str] = {}
+    fontes = [b / "resultados_2021_2024" / "alunos_artigos_2021_2024_final.csv" for b in bases]
+    fontes += sorted(out.glob("alunos_artigos_*.csv")) + sorted(out.glob("artigos_docentes_*_enriquecido.csv"))
+    for p in fontes:
+        df = _ler(p)
+        if df.empty or not {"doi", "fwci"} <= set(df.columns):
+            continue
+        for doi, fwci in zip(df["doi"].str.lower().str.strip(), df["fwci"]):
+            if doi and str(fwci).strip() and doi not in mapa:
+                mapa[doi] = fwci
+    vazio = alunos["fwci"].astype(str).str.strip().eq("")
+    alunos.loc[vazio, "fwci"] = alunos.loc[vazio, "doi"].str.lower().str.strip().map(mapa).fillna("")
+    return alunos
+
+
 def _fontes(cfg: AppConfig) -> dict[str, pd.DataFrame | Path | None]:
     out, ini, fim = Path(cfg.output_dir), cfg.ano_inicio, cfg.ano_fim
     bases = [MAIN_BRANCH_DIR, WORKSPACE_ROOT]
-    docentes = _ler(
-        out / f"artigos_docentes_{ini}_{fim}_enriquecido.csv", out / f"artigos_docentes_{ini}_{fim}.csv",
-        *[b / "resultados_2021_2024" / "artigos_docentes_2021_2024_enriquecido.csv" for b in bases if (ini, fim) == (2021, 2024)],
-        *[b / "data" / "artigos_percentil_final.csv" for b in bases if ini >= 2025],
-    )
-    alunos = _ler(
-        out / f"alunos_artigos_{ini}_{fim}.csv",
-        *[b / "resultados_2021_2024" / "alunos_artigos_2021_2024_final.csv" for b in bases if (ini, fim) == (2021, 2024)],
-        *[b / "RPVM_2026_10_05" / "outputs" / "alunos_artigos_scival_completo.csv" for b in bases if ini >= 2025],
-    )
+    docentes = _ler_janela(lambda i, f: [
+        out / f"artigos_docentes_{i}_{f}_enriquecido.csv", out / f"artigos_docentes_{i}_{f}.csv",
+        *[b / "resultados_2021_2024" / "artigos_docentes_2021_2024_enriquecido.csv" for b in bases if (i, f) == (2021, 2024)],
+        *[b / "data" / "artigos_percentil_final.csv" for b in bases if i >= 2025],
+    ], ini, fim)
+    alunos = _ler_janela(lambda i, f: [
+        out / f"alunos_artigos_{i}_{f}.csv",
+        *[b / "resultados_2021_2024" / "alunos_artigos_2021_2024_final.csv" for b in bases if (i, f) == (2021, 2024)],
+        *[b / "RPVM_2026_10_05" / "outputs" / "alunos_artigos_scival_completo.csv" for b in bases if i >= 2025],
+    ], ini, fim)
+    alunos = _completar_fwci(alunos, bases, out)
     orient = next((p for p in [out / "orientacoes_lattes.csv",
                                *[b / "RPVM_2026_10_05" / "outputs" / "orientacoes_lattes.csv" for b in bases]]
                    if p.exists()), None)
