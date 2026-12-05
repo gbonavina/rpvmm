@@ -1,0 +1,8 @@
+titulado,nivel,orientador,doi,artigo,ano,estrato,fwci,pontos_veiculo,pontos_fwci,pontos,similaridade,otimo,elegivel
+Arthur Dantas Mangussi,dissertacao,ana carolina lorena,10.1016/j.artint.2026.104559,Exploring the Influence of Missing Data Imputation in Group Fairness Metrics,2026,P1 (99),,1.0,0.0,0.5,0.7411671,False,True
+Arthur Dantas Mangussi,dissertacao,ana carolina lorena,10.1016/j.cose.2025.104574,Studying the robustness of data imputation methodologies against adversarial attacks,2025,P1 (99),2.13,1.0,0.71,0.855,0.6268123,True,True
+Arthur Dantas Mangussi,dissertacao,ana carolina lorena,10.1016/j.neucom.2025.129478,mdatagen: A python library for the artificial generation of missing data,2025,P2 (92),1.08,0.875,0.36000000000000004,0.6175,0.56420213,False,True
+Emerson Yoshiaki Okano,tese,maria cristina vasconcelos nascimento rosset,10.1016/j.health.2026.100447,An analytics framework for graph-based anomaly detection in healthcare time series,2026,P1 (97),3.16,1.0,1.0,1.0,0.5742808,True,True
+Emerson Yoshiaki Okano,tese,maria cristina vasconcelos nascimento rosset,10.1590/0101-7438.2026.046.00302988,Ranking Time Series Anomaly Detection Algorithms Using Meta-Learning,2026,P8 (21),,0.125,0.0,0.0625,0.70181125,False,True
+Filipe Loyola Lopes,tese,ana carolina lorena,10.1109/access.2025.3559772,A Label Propagation Approach for Missing Data Imputation,2025,P2 (91),0.7,0.875,0.2333333333333333,0.5541666666666667,0.74662256,True,True
+Humberto Gimenes Macedo,tese,luis felipe cesar da rocha bueno,10.1007/s40314-026-03794-2,An inexact first-order descent method with general directions: theory and applications to DE-constrained optimization,2026,P3 (86),,0.75,0.0,0.375,-0.10611485,False,False

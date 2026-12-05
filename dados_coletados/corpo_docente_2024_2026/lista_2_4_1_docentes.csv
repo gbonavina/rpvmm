@@ -1,0 +1,23 @@
+﻿docente,doi,artigo,ano,faixa_F,faixa_P,na_amostra_60
+Antônio Augusto Chaves,10.1016/j.eswa.2023.121735,A parallel branch-and-cut and an adaptive metaheuristic to solve the Family Traveling Salesman Problem,2024,F1,P1,True
+Denise Beatriz Teixeira Pinto do Areal Ferrari,10.1016/j.orp.2024.100301,Towards balancing efficiency and customer satisfaction in airplane boarding: An agent-based approach,2024,F1,P1,True
+Jonatas Araujo de Almeida,10.1016/j.plas.2023.100115,Project Portfolio Selection considering interdependencies: A review of terminology and approaches,2024,F1,P1,True
+Ana Carolina Lorena,10.1016/j.cose.2025.104574,Studying the robustness of data imputation methodologies against adversarial attacks,2025,F1,P1,True
+Mariá Cristina Vasconcelos Nascimento Rosset,10.1016/j.health.2026.100447,An analytics framework for graph-based anomaly detection in healthcare time series,2026,F1,P1,True
+Luiz Leduino de Salles Neto,10.1007/s11750-024-00667-x,An integrated production planning and inventory management problem for a perishable product: optimization and Monte Carlo simulation as a tool for planning in scenarios with uncertain demands,2024,F1,P2,True
+Filipe Alves Neto Verri,10.1109/access.2024.3462436,Drone-Based AI System for Wildfire Monitoring and Risk Prediction,2024,F1,P2,True
+Ana Carolina Lorena,10.1016/j.neucom.2025.129478,mdatagen: A python library for the artificial generation of missing data,2025,F1,P2,True
+Filipe Alves Neto Verri,10.1080/0951192x.2024.2322981,Synthetic data generation for digital twins: enabling production systems analysis in the absence of data,2024,F1,P3,True
+Ana Carolina Lorena,10.1590/1678-7757-2025-0211,Factors influencing the response to periodontal therapy in patients with diabetes: post hoc analysis of a randomized clinical trial using machine learning,2025,F1,P5,True
+Luiz Leduino de Salles Neto,10.1007/s41660-025-00545-4,A Rolling Horizon Approach for a Production Planning and Inventory Management Problem Under Stochastic Demand,2025,F4,P4,True
+Jonatas Araujo de Almeida,10.1590/0101-7438.2023.043.00276110,USING VALUE-FOCUSED THINKING IN AN INTEGRATED PROCESS TO SUPPORT DECISIONS,2024,F4,P8,True
+Luiz Leduino de Salles Neto,10.1016/j.eswa.2024.126167,Semivariogram-based distance function for gradual coverage location models,2025,F5,P1,True
+Vitor Venceslau Curtis,10.1007/s10614-023-10529-6,Machine Learning-Based Time Series Prediction at Brazilian Stocks Exchange,2024,F5,P4,True
+Mariá Cristina Vasconcelos Nascimento Rosset,10.1109/access.2024.3492706,Received Signal Strength Indicator Prediction for Mesh Networks in a Real Urban Environment Using Machine Learning,2024,F7,P2,True
+Mariá Cristina Vasconcelos Nascimento Rosset,10.1016/j.eswa.2023.121818,The priority-based traveling backpacker problem: Formulations and heuristics,2024,F8,P1,True
+Filipe Alves Neto Verri,10.3390/math13172832,SLEDgeHammer: A Frequent Pattern-Based Cluster Validation Index for Categorical Data,2025,F8,P2,True
+Mischel Carmen Neyra Belderrain,10.1590/0101-7438.2023.043.00274279,APPLYING PROBLEM STRUCTURING METHODS FOR THE MANAGEMENT OF INFRASTRUCTURE PROJECTS IN UNIVERSITIES,2024,F8,P8,True
+Denise Beatriz Teixeira Pinto do Areal Ferrari,10.1590/0101-7438.2023.043.00274910,A statistical approach to aircraft cargo launching to support humanitary aid operations,2024,F8,P8,True
+Luís Felipe Cesar da Rocha Bueno,10.1007/s40314-026-03794-2,An inexact first-order descent method with general directions: theory and applications to DE-constrained optimization,2026,-,P3,True
+Paulo Marcelo Tasinaffo,10.3390/a18020102,Improved Algorithm to Detect Clandestine Airstrips in Amazon RainForest,2025,-,P4,True
+Mauri Aparecido de Oliveira,10.1504/ijsom.2024.10068675,A Proposal of an Adapted Analytic Hierarchy Process Method to Determine the Shortage Costs of Repairable Supplies,2024,-,P8,True
