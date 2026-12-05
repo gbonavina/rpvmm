@@ -12,24 +12,27 @@ import customtkinter as ctk
 # ==============================================================================
 
 COR = {
-    "fundo": ("#f5f6f8", "#111318"),
-    "superficie": ("#ffffff", "#1a1d24"),
-    "superficie2": ("#eef0f4", "#22262f"),
-    "borda": ("#d9dde5", "#2d323d"),
-    "texto": ("#1f2430", "#e7eaf0"),
-    "suave": ("#5b6475", "#9aa3b2"),
-    "destaque": ("#1d4ed8", "#60a5fa"),
-    "destaque_hover": ("#1e40af", "#3b82f6"),
+    "fundo": ("#f6f7f9", "#14161b"),
+    "lateral": ("#eceef2", "#101216"),
+    "superficie": ("#ffffff", "#1b1e25"),
+    "superficie2": ("#e6e9ef", "#242833"),
+    "borda": ("#dde1e8", "#2a2f3a"),
+    "texto": ("#1f2430", "#e6e9ef"),
+    "suave": ("#6b7385", "#8d96a6"),
+    "destaque": ("#2563eb", "#6ea2ff"),
+    "destaque_hover": ("#1d4ed8", "#3b82f6"),
     "sucesso": ("#15803d", "#4ade80"),
     "alerta": ("#b45309", "#fbbf24"),
     "perigo": ("#b91c1c", "#f87171"),
-    "info": ("#0369a1", "#38bdf8"),
+    "info": ("#6b7385", "#8d96a6"),
 }
+# Um só azul de destaque; verde/vermelho ficam para significado (bom/ruim), não para botões.
 BOTAO = {
     "primario": ("#2563eb", "#1d4ed8"),
-    "sucesso": ("#16a34a", "#15803d"),
-    "secundario": ("#475569", "#334155"),
-    "info": ("#0284c7", "#0369a1"),
+    "sucesso": ("#2563eb", "#1d4ed8"),
+    "secundario": (("#e6e9ef", "#2a2f3a"), ("#d9dde5", "#343a47")),
+    "info": (("#e6e9ef", "#2a2f3a"), ("#d9dde5", "#343a47")),
+    "fantasma": ("transparent", ("#e6e9ef", "#242833")),
 }
 FONTE = "Segoe UI"
 
@@ -44,10 +47,21 @@ def cor(nome: str) -> str:
 
 
 def botao(parent, texto: str, comando, tipo: str = "primario", **kw) -> ctk.CTkButton:
+    """Botão padrão. 'primario' (azul cheio) deve ser um só por tela; o resto é 'secundario' ou 'fantasma'."""
     fg, hover = BOTAO[tipo]
+    cor_txt = "#ffffff" if tipo in ("primario", "sucesso") else (COR["texto"] if tipo != "fantasma" else COR["destaque"])
     return ctk.CTkButton(parent, text=texto, command=comando, fg_color=fg, hover_color=hover,
-                         corner_radius=8, height=kw.pop("height", 34),
+                         text_color=kw.pop("text_color", cor_txt),
+                         corner_radius=6, height=kw.pop("height", 32),
                          font=kw.pop("font", ctk.CTkFont(family=FONTE, size=13, weight="bold")), **kw)
+
+
+def num(valor, casas: int = 2) -> str:
+    """Número no formato brasileiro (vírgula decimal). Só apresentação."""
+    try:
+        return f"{float(valor):,.{casas}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    except (TypeError, ValueError):
+        return str(valor)
 
 
 # ==============================================================================

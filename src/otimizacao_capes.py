@@ -1,8 +1,7 @@
-"""Modelo de programação inteira mista para maximizar a nota CAPES (Engenharias III).
+"""Modelo de programação inteira mista para indicadores CAPES 2025-2028.
 
-Implementa as partes da Ficha de Avaliação 2025-2028 (Eng3-Ficha.pdf) que
-dependem de escolhas do Programa e podem ser calculadas com os dados do
-projeto, e as aplica ao quadriênio 2021-2024 (backtracking):
+Implementa indicadores quantitativos da ficha 2025-2028. O cálculo sobre
+um período incompleto é uma prévia, não uma nota CAPES oficial.
 
 Decisões otimizadas
   2.4.1 Publicações do corpo docente (IBAD/IBPD): atribuir artigos com
@@ -26,15 +25,16 @@ A nota final CAPES depende da estratificação a posteriori entre programas e de
 itens qualitativos, então o valor é uma medida relativa, não a nota.
 
 Uso (na raiz do projeto):
-    uv run python src/otimizacao_capes.py
-    uv run python src/otimizacao_capes.py --sim-min 0.5 --fwci-max 2 --um-por-ano
+    uv run python src/otimizacao_capes.py --docentes docentes_2025_2026.csv --fwci-max 3
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import math
-from dataclasses import dataclass, field
+from datetime import date
+from dataclasses import replace, dataclass, field
 from pathlib import Path
 
 import pandas as pd
@@ -46,8 +46,9 @@ RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
 
 from src.similaridade_teses import chave_nome, nivel_do_material, primeiro_ultimo  # noqa: E402
+from src.discentes_programa import filtrar_discentes_programa  # noqa: E402
 
-PASTA = RAIZ / "resultados_2021_2024"
+PASTA = RAIZ / "RPVM_2026_10_05"
 
 # Pesos das faixas F1..F8 (FWCI) e P1..P8 (percentil CiteScore/JIF), item 2.1.3.
 PESO_FAIXA = {1: 1.0, 2: 0.875, 3: 0.75, 4: 0.625, 5: 0.5, 6: 0.375, 7: 0.25, 8: 0.125}
@@ -62,10 +63,6 @@ PESO_241 = 0.30 * 0.50
 PESO_231 = 0.25 * 0.50
 PESO_232 = 0.25 * 0.15
 DESEMPATE = 1e-6
-
-# Backtest: A1..B4 do Qualis 2021-2024 no lugar de P1..P8 (C/NP = entrada nula).
-FAIXA_QUALIS = {q: i for i, q in enumerate(["A1", "A2", "A3", "A4", "B1", "B2", "B3", "B4"], start=1)}
-VEICULO = "percentil"
 
 NIVEL_ALUNO = {"mestrado": "dissertacao", "doutorado": "tese", "doutorado direto": "tese"}
 
@@ -125,9 +122,7 @@ class Artigo:
 
     @property
     def p(self) -> int | None:
-        """Estrato do veículo: percentil (ficha 2025-2028) ou Qualis 2021-2024 no backtest."""
-        if VEICULO == "qualis":
-            return FAIXA_QUALIS.get(self.qualis)
+        """Estrato do maior percentil CiteScore/JIF da ficha 2025-2028."""
         return faixa_percentil(self.percentil)
 
     @property
@@ -180,21 +175,31 @@ def carregar_percentis(caminho: Path) -> dict[str, float]:
 
 
 def carregar_docentes(caminho: Path | None, nomes: list[str], ini: int, fim: int) -> dict[str, list[int]]:
-    """docente -> anos como permanente. Sem arquivo: todos os docentes, todos os anos."""
-    todos = list(range(ini, fim + 1))
+    """Lê permanência verificada; None mantém a API do backtest legado.
+
+    A execução principal sempre exige --docentes; None é usado apenas pelo
+    script histórico independente, que explicita sua suposição de permanência.
+    """
     if caminho is None:
-        return {chave_nome(n): todos for n in nomes}
+        return {chave_nome(n): list(range(ini, fim + 1)) for n in nomes}
+    todos = set(range(ini, fim + 1))
     tabela = pd.read_csv(caminho, encoding="utf-8-sig", dtype=str)
+    if not {"docente", "anos"}.issubset(tabela.columns):
+        raise ValueError("--docentes exige as colunas docente,anos")
     docentes = {}
     for _, linha in tabela.iterrows():
-        anos = str(linha.get("anos") or "").strip()
-        if not anos or anos.lower() == "nan":
-            lista = todos
-        elif ";" in anos or len(anos) == 4:
-            lista = [int(a) for a in anos.split(";") if a.strip()]
-        else:  # quantidade de anos
-            lista = todos[: int(anos)]
-        docentes[chave_nome(linha["docente"])] = lista
+        nome = chave_nome(linha["docente"])
+        anos = str(linha["anos"]).strip()
+        if not nome or not anos or anos.lower() == "nan":
+            raise ValueError("Todo docente deve ter nome e anos explícitos no cadastro")
+        lista = [int(a.strip()) for a in anos.split(";")]
+        if len(lista) != len(set(lista)) or not set(lista) <= todos:
+            raise ValueError(f"Anos inválidos ou repetidos no cadastro: {linha['docente']}")
+        if nome in docentes:
+            raise ValueError(f"Docente duplicado no cadastro: {linha['docente']}")
+        docentes[nome] = lista
+    if not docentes:
+        raise ValueError("Cadastro de docentes vazio")
     return docentes
 
 
@@ -203,10 +208,10 @@ def carregar_artigos(alunos_artigos: pd.DataFrame, artigos_docentes: pd.DataFram
     for prof, doi in zip(artigos_docentes["professor"], artigos_docentes["doi"]):
         if isinstance(doi, str) and doi.strip():
             docentes_por_doi.setdefault(doi.strip().lower(), set()).add(chave_nome(prof))
-    extras = artigos_docentes.assign(doi=artigos_docentes["doi"].str.lower()).drop_duplicates("doi").set_index("doi")
+    extras = artigos_docentes.assign(doi=artigos_docentes["doi"].str.strip().str.lower()).drop_duplicates("doi").set_index("doi")
 
     artigos: dict[str, Artigo] = {}
-    for doi, grupo in alunos_artigos.groupby(alunos_artigos["doi"].str.lower()):
+    for doi, grupo in alunos_artigos.groupby(alunos_artigos["doi"].str.strip().str.lower()):
         linha = grupo.iloc[0]
         extra = extras.loc[doi] if doi in extras.index else {}
 
@@ -239,7 +244,7 @@ def carregar_titulados(caminho: Path, ini: int, fim: int) -> list[Titulado]:
     alunos = pd.read_csv(caminho)
     alunos = alunos[alunos["Situação"].eq("Egresso") & alunos["Defesa"].between(ini, fim)]
     titulados = []
-    for _, linha in alunos.drop_duplicates("Name").iterrows():
+    for _, linha in alunos.drop_duplicates(["Name", "Nível", "Defesa"]).iterrows():
         nivel = NIVEL_ALUNO.get(str(linha["Nível"]).strip().casefold())
         if nivel:
             titulados.append(Titulado(
@@ -274,9 +279,8 @@ def associar_candidatos(titulados: list[Titulado], alunos_artigos: pd.DataFrame,
         autor = chave_nome(mapa_sim.get(titulado.nome, titulado.nome))
         for doi in dois:
             mesmo_nivel = sims.get((autor, doi, titulado.nivel))
-            # Sem trabalho do mesmo nível no acervo, usa o outro (ex.: cadastro divergente).
-            qualquer = max((v for (a, d, _), v in sims.items() if a == autor and d == doi), default=None)
-            titulado.candidatos.append((doi, mesmo_nivel if mesmo_nivel is not None else qualquer))
+            # Não atribuir à tese a similaridade da dissertação, nem vice-versa.
+            titulado.candidatos.append((doi, mesmo_nivel))
 
 
 # ----------------------------------------------------------------------------
@@ -365,7 +369,6 @@ class Instancia:
     fwci_max: float
     max_teses: int = 7
     max_dissertacoes: int = 3
-    um_por_ano: bool = False
 
     @property
     def n_entradas(self) -> int:
@@ -389,12 +392,13 @@ class Instancia:
     def pares_213(self) -> list[tuple[Titulado, Artigo, float | None]]:
         pares = []
         for t in self.titulados:
-            # Janela de aceitação da ficha (2023-2029 teses, 2024-2029 dissertações),
-            # deslocada para o quadriênio analisado.
+            # Para o backtest, desloca-se a janela da ficha sem mudar sua duração.
+            # Uma prévia de período incompleto não observa publicações futuras.
             ini = self.ini - 2 if t.nivel == "tese" else self.ini - 1
+            fim_publicacao = self.fim + 1 if self.fim - self.ini == 3 else self.fim
             for doi, sim in t.candidatos:
                 a = self.artigos.get(doi)
-                if not a or not a.ano or not (ini <= a.ano <= self.fim + 1):
+                if not a or not a.ano or not (ini <= a.ano <= fim_publicacao):
                     continue
                 if self.sim_min is not None and (sim is None or sim < self.sim_min):
                     continue
@@ -423,10 +427,8 @@ def resolver(inst: Instancia, tempo_max: int = 120) -> dict:
     for j, (d, anos) in enumerate(sorted(inst.docentes.items())):
         vars_d = [(doi, v) for (doi, dd), v in x.items() if dd == d]
         prob += pulp.lpSum(v for _, v in vars_d) <= len(anos), f"vagas_{j}"
-        if inst.um_por_ano:
-            for ano in range(inst.ini, inst.fim + 1):
-                limite = 1 if ano in anos else 0
-                prob += pulp.lpSum(v for doi, v in vars_d if inst.artigos[doi].ano == ano) <= limite, f"ano_{j}_{ano}"
+        # Cada ano de permanência concede uma vaga; as publicações podem ser
+        # de qualquer ano do quadriênio, conforme a redação da ficha.
     prob += pulp.lpSum(na_amostra.values()) <= K, "tamanho_amostra"
     # A amostra são as K melhores entradas por (F, P): se 'a' entra e 'b' é
     # estritamente melhor e está na lista, 'b' também tem que entrar.
@@ -441,19 +443,19 @@ def resolver(inst: Instancia, tempo_max: int = 120) -> dict:
 
     # --- 2.1.3 + D: indicação de teses/dissertações -------------------------
     pares = inst.pares_213()
-    u = {(t.nome, a.doi): pulp.LpVariable(f"u_{i}", cat="Binary") for i, (t, a, _) in enumerate(pares)}
-    for i, t in enumerate(inst.titulados):
-        prob += pulp.lpSum(v for (nome, _), v in u.items() if nome == t.nome) <= 1, f"uma_producao_{i}"
+    u = {(id(t), a.doi): pulp.LpVariable(f"u_{i}", cat="Binary") for i, (t, a, _) in enumerate(pares)}
+    for i, nome in enumerate(sorted({chave_nome(t.nome) for t in inst.titulados})):
+        prob += pulp.lpSum(u[(id(t), a.doi)] for t, a, _ in pares if chave_nome(t.nome) == nome) <= 1, f"um_titulado_{i}"
     por_nivel = {"tese": inst.max_teses, "dissertacao": inst.max_dissertacoes}
     for nivel, limite in por_nivel.items():
-        prob += pulp.lpSum(u[(t.nome, a.doi)] for t, a, _ in pares if t.nivel == nivel) <= limite, f"max_{nivel}"
+        prob += pulp.lpSum(u[(id(t), a.doi)] for t, a, _ in pares if t.nivel == nivel) <= limite, f"max_{nivel}"
     orientadores = sorted({t.orientador for t, _, _ in pares})
     repeticao = {o: pulp.LpVariable(f"r_{i}", lowBound=0) for i, o in enumerate(orientadores)}
     for i, o in enumerate(orientadores):
-        prob += repeticao[o] >= pulp.lpSum(u[(t.nome, a.doi)] for t, a, _ in pares if t.orientador == o) - 1, f"rep_{i}"
+        prob += repeticao[o] >= pulp.lpSum(u[(id(t), a.doi)] for t, a, _ in pares if t.orientador == o) - 1, f"rep_{i}"
 
-    ibv = pulp.lpSum(peso(a.p) * u[(t.nome, a.doi)] for t, a, _ in pares) / inst.n_ind
-    iba = pulp.lpSum(min(a.fwci or 0.0, inst.fwci_max) * u[(t.nome, a.doi)] for t, a, _ in pares) / (inst.fwci_max * inst.n_ind)
+    ibv = pulp.lpSum(peso(a.p) * u[(id(t), a.doi)] for t, a, _ in pares) / inst.n_ind
+    iba = pulp.lpSum(min(a.fwci or 0.0, inst.fwci_max) * u[(id(t), a.doi)] for t, a, _ in pares) / (inst.fwci_max * inst.n_ind)
     ind_213 = 0.5 * ibv + 0.5 * iba
     indice_d = (inst.n_ind - pulp.lpSum(repeticao.values())) / inst.n_ind
 
@@ -466,7 +468,7 @@ def resolver(inst: Instancia, tempo_max: int = 120) -> dict:
         raise RuntimeError(f"Solver terminou com status {status}")
 
     lista = [(inst.artigos[doi], d) for (doi, d), v in x.items() if v.value() > 0.5]
-    indicacoes = [(t, a) for t, a, _ in pares if u[(t.nome, a.doi)].value() > 0.5]
+    indicacoes = [(t, a) for t, a, _ in pares if u[(id(t), a.doi)].value() > 0.5]
     return {
         "status": status,
         "valor": pulp.value(prob.objective) - pulp.value(desempate),
@@ -486,12 +488,6 @@ def linha_de_base(inst: Instancia) -> dict:
     usados, lista = set(), []
     for d in sorted(inst.docentes):
         proprios = [a for a in livres if d in a.docentes and a.doi not in usados]
-        if inst.um_por_ano:  # a melhor de cada ano em que foi permanente
-            por_ano: dict[int, Artigo] = {}
-            for a in proprios:
-                if a.ano in inst.docentes[d]:
-                    por_ano.setdefault(a.ano, a)
-            proprios = list(por_ano.values())
         for a in proprios[: len(inst.docentes[d])]:
             usados.add(a.doi)
             lista.append((a, d))
@@ -510,45 +506,77 @@ def linha_de_base(inst: Instancia) -> dict:
     return {"lista_241": lista, "indicacoes_213": indicacoes}
 
 
+def painel_anual_241(inst: Instancia) -> pd.DataFrame:
+    """Diagnóstico anual 0–100, separado do indicador oficial quadrienal.
+
+    Há uma vaga por docente permanente em cada ano. Só publicações daquele
+    ano entram na comparação anual, com amostra de 60% das vagas anuais.
+    """
+    linhas = []
+    for ano in range(inst.ini, inst.fim + 1):
+        docentes_ano = {d: [ano] for d, anos in inst.docentes.items() if ano in anos}
+        if not docentes_ano:
+            raise ValueError(f"Não há docentes permanentes cadastrados para {ano}")
+        artigos_ano = {doi: a for doi, a in inst.artigos.items() if a.ano == ano}
+        anual = Instancia(artigos_ano, docentes_ano, [], ano, ano, inst.sim_min, inst.fwci_max)
+        elegiveis = anual.artigos_241()
+        lista = [a for a, _ in resolver(anual)["lista_241"]] if elegiveis else []
+        r = avaliar_241(lista, anual.n_entradas, anual.tamanho_amostra)
+        linhas.append({
+            "ano": ano,
+            "docentes_permanentes": len(docentes_ano),
+            "vagas_anuais": anual.n_entradas,
+            "artigos_elegiveis": len(elegiveis),
+            "artigos_atribuidos": len(lista),
+            "cobertura_vagas": len(lista) / anual.n_entradas,
+            "amostra_60_ano": anual.tamanho_amostra,
+            "IBAD_ano": r["IBAD"],
+            "IBPD_ano": r["IBPD"],
+            "indice_2_4_1_ano_0_a_1": r["IND_2.4.1"],
+            "indice_2_4_1_ano_0_a_100": 100 * r["IND_2.4.1"],
+            "ano_em_andamento": ano == date.today().year and date.today().timetuple().tm_yday < date(date.today().year, 12, 31).timetuple().tm_yday,
+            "tipo": "diagnostico_anual_nao_oficial",
+        })
+    return pd.DataFrame(linhas)
+
+
 # ----------------------------------------------------------------------------
 # Execução
 # ----------------------------------------------------------------------------
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Maximiza os indicadores CAPES (Eng. III) para o quadriênio 2021-2024.")
-    parser.add_argument("--alunos-artigos", type=Path, default=primeiro_existente(
-        PASTA / "alunos_artigos_2021_2024_final.csv", PASTA / "alunos_artigos_2021_2024_ampliado.csv",
-        PASTA / "alunos_artigos_scival_2021_2024_completo.csv",
-        PASTA / "alunos_artigos_scival_2021_2024_com_fwci.csv"))
-    parser.add_argument("--artigos-docentes", type=Path, default=primeiro_existente(
-        PASTA / "artigos_docentes_2021_2024_enriquecido.csv", PASTA / "artigos_docentes_2021_2024.csv"))
-    parser.add_argument("--similaridade", type=Path, default=PASTA / "thesis_articles_similarity_2021_2024.csv")
-    parser.add_argument("--alunos", type=Path, default=RAIZ / "ALUNOS-Completo.csv")
+    parser = argparse.ArgumentParser(description="Indicadores CAPES Engenharias III, ficha 2025-2028 (prévia).")
+    parser.add_argument("--alunos-artigos", type=Path, default=PASTA / "outputs" / "alunos_artigos_scival_completo.csv")
+    parser.add_argument("--artigos-docentes", type=Path, default=PASTA / "data" / "artigos_docentes_2025.csv")
+    parser.add_argument("--similaridade", type=Path, default=RAIZ / "data" / "thesis_articles_similarity.csv")
+    parser.add_argument("--alunos", type=Path, default=PASTA / "data" / "alunos.csv")
     parser.add_argument("--percentis", type=Path, default=RAIZ / "percentis_periodicos.csv")
-    parser.add_argument("--docentes", type=Path, help="CSV docente,anos (anos = quantidade ou lista 2021;2022). Padrão: todos, 4 anos.")
-    parser.add_argument("--inicio", type=int, default=2021)
-    parser.add_argument("--fim", type=int, default=2024)
+    parser.add_argument("--docentes", type=Path, required=True, help="CSV docente,anos; anos explícitos, por exemplo 2025;2026. Incluir permanentes sem artigos.")
+    parser.add_argument("--inicio", type=int, default=2025)
+    parser.add_argument("--fim", type=int, default=min(date.today().year, 2028))
     parser.add_argument("--sim-min", type=float, default=0.4, help="Similaridade mínima tese × artigo para demonstrar associação.")
-    parser.add_argument("--sem-associacao", action="store_true", help="Não exige similaridade mínima (aceita qualquer artigo como primeiro autor).")
-    parser.add_argument("--fwci-max", type=float, default=3.0, help="Teto f do FWCI no IBA (definido pela área na avaliação).")
-    parser.add_argument("--um-por-ano", action="store_true", help="No 2.4.1, cada vaga do docente só aceita artigo publicado naquele ano.")
-    parser.add_argument("--veiculo", choices=("percentil", "qualis"), default="percentil",
-                        help="Estrato do veículo: percentil P1..P8 (ficha) ou Qualis 2021-2024 (backtest).")
-    parser.add_argument("--saida", type=Path, default=PASTA / "otimizacao")
+    parser.add_argument("--fwci-max", type=float, required=True, help="Cenário para o teto f do IBA; a CAPES o definirá na avaliação.")
+    parser.add_argument("--saida", type=Path, default=RAIZ / "resultados_2025_2028" / "otimizacao")
     args = parser.parse_args()
 
-    global VEICULO
-    VEICULO = args.veiculo
+    periodo_valido = (2021 <= args.inicio <= args.fim <= 2024 or
+                     2025 <= args.inicio <= args.fim <= 2028)
+    if not periodo_valido or args.fwci_max <= 0:
+        parser.error("Use um intervalo em 2021-2024 ou 2025-2028 e --fwci-max positivo")
+    for caminho in (args.alunos_artigos, args.artigos_docentes, args.similaridade, args.alunos, args.percentis, args.docentes):
+        if not caminho.is_file():
+            parser.error(f"Arquivo necessário não encontrado: {caminho}")
     alunos_artigos = pd.read_csv(args.alunos_artigos, encoding="utf-8-sig")
     alunos_artigos["docente"] = alunos_artigos["docente"].fillna("")
+    alunos_artigos = filtrar_discentes_programa(alunos_artigos, args.alunos)
     artigos_docentes = pd.read_csv(args.artigos_docentes, encoding="utf-8-sig")
     artigos = carregar_artigos(alunos_artigos, artigos_docentes, carregar_percentis(args.percentis))
     docentes = carregar_docentes(args.docentes, sorted(artigos_docentes["professor"].unique()), args.inicio, args.fim)
     titulados = carregar_titulados(args.alunos, args.inicio, args.fim)
     associar_candidatos(titulados, alunos_artigos, similaridades(args.similaridade))
-    sim_min = None if args.sem_associacao else args.sim_min
+    sim_min = args.sim_min
 
-    inst = Instancia(artigos, docentes, titulados, args.inicio, args.fim, sim_min, args.fwci_max, um_por_ano=args.um_por_ano)
+    inst = Instancia(artigos, docentes, titulados, args.inicio, args.fim, sim_min, args.fwci_max)
     otimo = resolver(inst)
     base = linha_de_base(inst)
 
@@ -574,14 +602,57 @@ def main() -> None:
         "doi": a.doi, "artigo": a.titulo, "ano": a.ano, "fwci": a.fwci, "faixa_F": rotulo("F", a.f),
         "percentil": a.percentil, "faixa_P": rotulo("P", a.p), "similaridade": otimo["similaridade"].get((t.nome, a.doi)),
     } for t, a in otimo["indicacoes_213"]]).to_csv(args.saida / "indicacoes_2_1_3.csv", index=False)
+    escolhidos = {(t.nome, t.nivel, a.doi) for t, a in otimo["indicacoes_213"]}
+    pd.DataFrame([{
+        "titulado": t.nome, "nivel": t.nivel, "orientador": t.orientador, "doi": a.doi,
+        "artigo": a.titulo, "ano": a.ano,
+        "estrato": f"{rotulo('P', a.p)} ({a.percentil:g})" if a.percentil is not None else rotulo("P", a.p),
+        "fwci": a.fwci, "pontos_veiculo": peso(a.p),
+        "pontos_fwci": min(a.fwci or 0.0, inst.fwci_max) / inst.fwci_max,
+        "pontos": 0.5 * peso(a.p) + 0.5 * min(a.fwci or 0.0, inst.fwci_max) / inst.fwci_max,
+        "similaridade": s, "otimo": (t.nome, t.nivel, a.doi) in escolhidos,
+        "elegivel": sim_min is None or (s is not None and s >= sim_min),
+    } for t, a, s in replace(inst, sim_min=None).pares_213()]).to_csv(args.saida / "candidatos_2_1_3.csv", index=False)
     pd.DataFrame(lista_231).to_csv(args.saida / "lista_2_3_1.csv", index=False)
     pd.DataFrame(lista_232).to_csv(args.saida / "lista_2_3_2.csv", index=False)
     resumo = pd.DataFrame(resultados).T
     resumo.to_csv(args.saida / "resumo.csv")
+    painel = painel_anual_241(inst)
+    painel.to_csv(args.saida / "painel_anual_2_4_1.csv", index=False)
+    painel.rename(columns={"vagas_anuais": "vagas", "artigos_atribuidos": "artigos_pontuados",
+                          "amostra_60_ano": "amostra", "indice_2_4_1_ano_0_a_100": "indice_docente_0_a_100"}
+                  ).assign(modelo_id="eng3_2025_2028").to_csv(args.saida / "painel_anual.csv", index=False)
+    resumo_modelo = {
+        "modelo_id": "eng3_2025_2028", "regras": "CAPES Engenharias III 2025-2028",
+        "periodo_dados": [args.inicio, args.fim], "status": "parcial",
+        "indicadores": {"2.1.3": resultados["otimizado"]["IND_2.1.3"],
+                        "2.1.1_D": resultados["otimizado"]["D"],
+                        "2.3.1": r231["IND_2.3.1"], "2.3.2": r232["IND_2.3.2"],
+                        "2.4.1": resultados["otimizado"]["IND_2.4.1"]},
+        "componentes_2_1_3": {
+            "veiculo": resultados["otimizado"]["IBV"],
+            "fwci": resultados["otimizado"]["IBA"],
+            "fwci_teto_cenario": args.fwci_max,
+        },
+        "contagens": {
+            "titulados": len(titulados),
+            "indicacoes": len(otimo["indicacoes_213"]),
+            "vagas_indicacoes": inst.n_ind,
+        },
+        "contribuicao_quantitativa_parcial": (
+            resultados["otimizado"]["objetivo"] + PESO_231 * r231["IND_2.3.1"]
+            + PESO_232 * r232["IND_2.3.2"]),
+        "peso_coberto": PESO_241 + PESO_213 + PESO_D + PESO_231 + PESO_232,
+        "parametros": {"fwci_max_cenario": args.fwci_max, "limiar_similaridade": sim_min},
+        "limitacoes": ["Indicadores qualitativos e estratificação não calculados",
+                        "O teto FWCI é cenário, ainda não fixado na ficha",
+                        "A associação tese-artigo e o percentil do veículo exigem auditoria"]}
+    (args.saida / "resumo_modelo.json").write_text(
+        json.dumps(resumo_modelo, ensure_ascii=False, indent=2), encoding="utf-8")
 
     sem_percentil = sum(a.p is None for a in inst.artigos_241())
     print(f"Quadriênio {args.inicio}-{args.fim} | {len(docentes)} docentes, NP={inst.n_entradas}, amostra 60%={inst.tamanho_amostra}")
-    print(f"2.4.1: {len(inst.artigos_241())} artigos elegíveis ({sem_percentil} sem estrato de veículo: {args.veiculo})")
+    print(f"2.4.1: {len(inst.artigos_241())} artigos elegíveis ({sem_percentil} sem percentil de veículo)")
     print(f"2.1.3: {len(titulados)} titulados, {len(inst.pares_213())} pares titulado × artigo elegíveis")
     print(f"Modelo: {otimo['n_variaveis']} variáveis, {otimo['n_restricoes']} restrições, status {otimo['status']}\n")
     colunas = ["artigos_na_lista", "IBAD", "IBPD", "IND_2.4.1", "IBV", "IBA", "IND_2.1.3", "D", "objetivo"]
@@ -592,6 +663,8 @@ def main() -> None:
           f"IND_2.3.2={r232['IND_2.3.2']:.4f} (ND={r232['ND']})")
     total = resultados["otimizado"]["objetivo"] + PESO_231 * r231["IND_2.3.1"] + PESO_232 * r232["IND_2.3.2"]
     print(f"Contribuição quantitativa total ao quesito 2: {total:.4f} de {PESO_241 + PESO_213 + PESO_D + PESO_231 + PESO_232:.4f} possíveis")
+    print("\nÍndice anual normalizado de publicações docentes (2.4.1), diagnóstico não oficial:")
+    print(painel[["ano", "docentes_permanentes", "artigos_atribuidos", "indice_2_4_1_ano_0_a_100"]].round(2).to_string(index=False))
     print(f"\nArquivos em {args.saida}")
 
 
